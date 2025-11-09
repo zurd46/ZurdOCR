@@ -93,7 +93,8 @@ async def extract_text(
     request: Request,
     file: UploadFile = File(...),
     extraction_type: str = Form(default="full"),
-    api_key: str = Form(..., alias="apiKey")
+    api_key: str = Form(..., alias="apiKey"),
+    language: str = Form(default="en")
 ):
     """
     Extract text from uploaded document.
@@ -102,6 +103,7 @@ async def extract_text(
         file: Uploaded file (PDF, DOCX, or image)
         extraction_type: Type of extraction (full or selective)
         api_key: API key for authentication
+        language: OCR language code (en, de, german, fr, ch, etc.)
 
     Returns:
         ExtractionResponse with extracted text and metadata
@@ -131,13 +133,14 @@ async def extract_text(
 
         logger.info(
             f"Processing extraction {extraction_id}: {original_filename} "
-            f"({mime_type}, {file_size} bytes)"
+            f"({mime_type}, {file_size} bytes, language: {language})"
         )
 
-        # Extract text using OCR service
+        # Extract text using OCR service with language support
         extracted_text, page_count = await ocr_service.extract_from_file(
             file_path,
-            mime_type
+            mime_type,
+            language
         )
 
         # Try to parse extracted text into structured data (optional - may not always work)

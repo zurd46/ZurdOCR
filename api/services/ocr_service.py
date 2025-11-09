@@ -197,9 +197,11 @@ class OCRService:
             logger.error(f"Error extracting from DOCX: {str(e)}")
             raise
 
-    async def _extract_from_image(self, file_path: str) -> Tuple[str, int]:
-        """Extract text from image using Together AI vision model."""
+    async def _extract_from_image(self, file_path: str, language: str = "en") -> Tuple[str, int]:
+        """Extract text from image using PaddleOCR."""
         try:
+            logger.info(f"Extracting text from image using PaddleOCR (language: {language})")
+
             # Open and preprocess image
             image = Image.open(file_path)
 
@@ -207,43 +209,28 @@ class OCRService:
             if image.mode != "RGB":
                 image = image.convert("RGB")
 
-            # Resize if too large (max 2048x2048 for most vision models)
-            max_size = 2048
-            if max(image.size) > max_size:
-                ratio = max_size / max(image.size)
-                new_size = tuple(int(dim * ratio) for dim in image.size)
-                image = image.resize(new_size, Image.LANCZOS)
+            # Convert to numpy array
+            img_array = np.array(image)
 
-            # Convert to base64
-            buffer = io.BytesIO()
-            image.save(buffer, format="PNG")
-            image_base64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
+            # Get PaddleOCR instance
+            ocr = self._get_paddle_ocr(language)
 
-            # Call Together AI vision model
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "text",
-                                "text": "Extract all text from this image. Provide only the extracted text without any additional commentary or formatting."
-                            },
-                            {
-                                "type": "image_url",
-                                "image_url": {
-                                    "url": f"data:image/png;base64,{image_base64}"
-                                }
-                            }
-                        ]
-                    }
-                ],
-                max_tokens=4096,
-                temperature=0.1,
-            )
+            # Run OCR
+            result = ocr.ocr(img_array, cls=True)
 
-            extracted_text = response.choices[0].message.content.strip()
+            # Extract text from results
+            text_lines = []
+            if result and result[0]:
+                for line in result[0]:
+                    if line and len(line) >= 2:
+                        text = line[1][0]
+                        confidence = line[1][1]
+                        text_lines.append(text)
+                        logger.debug(f"OCR: {text} (confidence: {confidence:.2f})")
+
+            extracted_text = "\n".join(text_lines)
+
+            logger.info(f"Extracted {len(text_lines)} lines, {len(extracted_text)} characters")
 
             return extracted_text, 1
 
