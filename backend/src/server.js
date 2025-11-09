@@ -2,6 +2,7 @@
  * Main Express server for OCR backend
  */
 const express = require('express');
+const path = require('path');
 const helmet = require('helmet');
 const cors = require('cors');
 const mongoSanitize = require('express-mongo-sanitize');
@@ -22,8 +23,10 @@ const app = express();
 // Connect to MongoDB
 connectDB();
 
-// Security middleware
-app.use(helmet());
+// Security middleware (relaxed for local dashboard)
+app.use(helmet({
+  contentSecurityPolicy: false, // Allow inline scripts for Tailwind CDN
+}));
 app.use(mongoSanitize());
 
 // CORS
@@ -57,6 +60,9 @@ const limiter = rateLimit({
 
 app.use('/api/', limiter);
 
+// Serve static files (Dashboard)
+app.use(express.static(path.join(__dirname, '../public')));
+
 // Health check
 app.get('/health', (req, res) => {
   res.json({
@@ -72,17 +78,9 @@ app.use('/api/extractions', extractionRoutes);
 app.use('/api/internal', internalRoutes);
 app.use('/api/admin', adminRoutes);
 
-// Root endpoint
+// Dashboard - Root endpoint
 app.get('/', (req, res) => {
-  res.json({
-    message: 'OCR Extraction Backend API',
-    version: '1.0.0',
-    endpoints: {
-      health: '/health',
-      extractions: '/api/extractions',
-      admin: '/api/admin',
-    },
-  });
+  res.sendFile(path.join(__dirname, '../public/index.html'));
 });
 
 // 404 handler

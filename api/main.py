@@ -10,8 +10,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from config import settings
-from models import ExtractionResponse, ErrorResponse, HealthResponse, FileMetadata
+from models import (
+    ExtractionResponse, ErrorResponse, HealthResponse, FileMetadata,
+    StructuredData, PersonalInfo, ContactInfo, SectionItem
+)
 from services import ocr_service
+from services.text_parser import text_parser
 from utils import validate_and_save_file, cleanup_file, get_file_size, backend_client
 
 # Configure logging
@@ -136,6 +140,22 @@ async def extract_text(
             mime_type
         )
 
+        # Parse extracted text into structured data
+        parsed_data = text_parser.parse_cv(extracted_text)
+
+        # Create structured data object
+        structured_data = StructuredData(
+            personal_info=PersonalInfo(**parsed_data['personal_info']),
+            contact=ContactInfo(**parsed_data['contact']),
+            education=[SectionItem(**item) for item in parsed_data['education']],
+            experience=[SectionItem(**item) for item in parsed_data['experience']],
+            skills=[SectionItem(**item) for item in parsed_data['skills']],
+            projects=[SectionItem(**item) for item in parsed_data['projects']],
+            certifications=[SectionItem(**item) for item in parsed_data['certifications']],
+            languages=[SectionItem(**item) for item in parsed_data['languages']],
+            raw_text=extracted_text
+        )
+
         # Calculate processing time
         processing_time = (time.time() - start_time) * 1000  # Convert to ms
 
@@ -171,7 +191,7 @@ async def extract_text(
         cleanup_file(file_path)
 
         return ExtractionResponse(
-            extracted_text=extracted_text,
+            data=structured_data,
             metadata=metadata,
             extraction_id=extraction_id,
             timestamp=datetime.utcnow(),

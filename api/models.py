@@ -1,6 +1,6 @@
 """Pydantic models for request/response validation."""
 from datetime import datetime
-from typing import Optional, Literal
+from typing import Optional, Literal, Dict, Any, List
 from pydantic import BaseModel, Field
 
 
@@ -22,10 +22,47 @@ class FileMetadata(BaseModel):
     page_count: Optional[int] = None
 
 
+class PersonalInfo(BaseModel):
+    """Personal information extracted from document."""
+    name: Optional[str] = None
+    birth_date: Optional[str] = None
+    nationality: Optional[str] = None
+
+
+class ContactInfo(BaseModel):
+    """Contact information extracted from document."""
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    github: Optional[str] = None
+    linkedin: Optional[str] = None
+    website: Optional[str] = None
+
+
+class SectionItem(BaseModel):
+    """Individual section item."""
+    section: str
+    content: str
+    items: List[str] = []
+
+
+class StructuredData(BaseModel):
+    """Structured data extracted from document."""
+    personal_info: PersonalInfo
+    contact: ContactInfo
+    education: List[SectionItem] = []
+    experience: List[SectionItem] = []
+    skills: List[SectionItem] = []
+    projects: List[SectionItem] = []
+    certifications: List[SectionItem] = []
+    languages: List[SectionItem] = []
+    raw_text: str
+
+
 class ExtractionResponse(BaseModel):
     """Response model for successful extraction."""
     success: bool = True
-    extracted_text: str
+    data: StructuredData
     metadata: FileMetadata
     extraction_id: str
     timestamp: datetime

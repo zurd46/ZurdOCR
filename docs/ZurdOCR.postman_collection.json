@@ -1,0 +1,466 @@
+{
+	"info": {
+		"_postman_id": "zurdocr-api-collection",
+		"name": "ZurdOCR API",
+		"description": "Complete API collection for ZurdOCR - OCR Extraction API with MongoDB logging",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "api_url",
+			"value": "http://localhost:8000",
+			"type": "string"
+		},
+		{
+			"key": "backend_url",
+			"value": "http://localhost:3001",
+			"type": "string"
+		},
+		{
+			"key": "admin_secret",
+			"value": "***REMOVED***%",
+			"type": "string"
+		},
+		{
+			"key": "api_key",
+			"value": "ffa10dcf85d32731fa06d31d5f76538f22e093d0320d761753969b903f3a7d77",
+			"type": "string"
+		},
+		{
+			"key": "last_extraction_id",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Health Checks",
+			"item": [
+				{
+					"name": "API Health Check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{api_url}}/health",
+							"host": [
+								"{{api_url}}"
+							],
+							"path": [
+								"health"
+							]
+						},
+						"description": "Check if FastAPI service is running"
+					}
+				},
+				{
+					"name": "Backend Health Check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{backend_url}}/health",
+							"host": [
+								"{{backend_url}}"
+							],
+							"path": [
+								"health"
+							]
+						},
+						"description": "Check if Node.js backend is running"
+					}
+				}
+			]
+		},
+		{
+			"name": "Admin",
+			"item": [
+				{
+					"name": "Create API Key",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    if (response.data && response.data.apiKey) {",
+									"        pm.collectionVariables.set('api_key', response.data.apiKey);",
+									"        console.log('API Key saved to collection variable:', response.data.apiKey);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "X-Admin-Key",
+								"value": "{{admin_secret}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Postman Test Key\",\n    \"description\": \"API Key created via Postman\",\n    \"rateLimit\": {\n        \"maxRequests\": 100,\n        \"windowMs\": 900000\n    }\n}"
+						},
+						"url": {
+							"raw": "{{backend_url}}/api/admin/keys",
+							"host": [
+								"{{backend_url}}"
+							],
+							"path": [
+								"api",
+								"admin",
+								"keys"
+							]
+						},
+						"description": "Create a new API key. The key will be automatically saved to collection variables."
+					}
+				},
+				{
+					"name": "List All API Keys",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "X-Admin-Key",
+								"value": "{{admin_secret}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{backend_url}}/api/admin/keys?page=1&limit=20",
+							"host": [
+								"{{backend_url}}"
+							],
+							"path": [
+								"api",
+								"admin",
+								"keys"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "20"
+								}
+							]
+						},
+						"description": "List all API keys (admin only)"
+					}
+				},
+				{
+					"name": "Get Statistics",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "X-Admin-Key",
+								"value": "{{admin_secret}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{backend_url}}/api/admin/stats",
+							"host": [
+								"{{backend_url}}"
+							],
+							"path": [
+								"api",
+								"admin",
+								"stats"
+							]
+						},
+						"description": "Get system statistics including extraction counts, performance metrics"
+					}
+				},
+				{
+					"name": "Deactivate API Key",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "X-Admin-Key",
+								"value": "{{admin_secret}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{backend_url}}/api/admin/keys/:keyId",
+							"host": [
+								"{{backend_url}}"
+							],
+							"path": [
+								"api",
+								"admin",
+								"keys",
+								":keyId"
+							],
+							"variable": [
+								{
+									"key": "keyId",
+									"value": "ENTER_KEY_ID_HERE"
+								}
+							]
+						},
+						"description": "Deactivate an API key by ID"
+					}
+				}
+			]
+		},
+		{
+			"name": "OCR Extraction",
+			"item": [
+				{
+					"name": "Extract Text from PDF",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"// Teste ob Response erfolgreich ist",
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"// Parse Response",
+									"const response = pm.response.json();",
+									"",
+									"// Teste Response Struktur",
+									"pm.test('Response has success field', function () {",
+									"    pm.expect(response).to.have.property('success');",
+									"    pm.expect(response.success).to.be.true;",
+									"});",
+									"",
+									"pm.test('Response has extracted_text', function () {",
+									"    pm.expect(response).to.have.property('extracted_text');",
+									"});",
+									"",
+									"pm.test('Response has metadata', function () {",
+									"    pm.expect(response).to.have.property('metadata');",
+									"    pm.expect(response.metadata).to.have.property('file_name');",
+									"    pm.expect(response.metadata).to.have.property('file_size');",
+									"    pm.expect(response.metadata).to.have.property('mime_type');",
+									"});",
+									"",
+									"// Zeige strukturierte Response",
+									"console.log('=== EXTRACTION RESULT ===');",
+									"console.log('Extraction ID:', response.extraction_id);",
+									"console.log('File:', response.metadata.original_file_name);",
+									"console.log('Size:', response.metadata.file_size, 'bytes');",
+									"console.log('Pages:', response.metadata.page_count);",
+									"console.log('Processing Time:', response.processing_time, 'ms');",
+									"console.log('Extracted Text Length:', response.extracted_text.length, 'characters');",
+									"console.log('========================');",
+									"",
+									"// Speichere Extraction ID für weitere Requests",
+									"if (response.extraction_id) {",
+									"    pm.collectionVariables.set('last_extraction_id', response.extraction_id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": "/test-files/Lebenslauf_Deutsch.pdf",
+									"description": "Lebenslauf PDF - wird automatisch geladen"
+								},
+								{
+									"key": "apiKey",
+									"value": "{{api_key}}",
+									"type": "text"
+								},
+								{
+									"key": "extractionType",
+									"value": "full",
+									"type": "text",
+									"description": "full or selective"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{api_url}}/api/extract",
+							"host": [
+								"{{api_url}}"
+							],
+							"path": [
+								"api",
+								"extract"
+							]
+						},
+						"description": "Extract text from Lebenslauf_Deutsch.pdf using OCR. Returns structured JSON with extracted text and metadata."
+					}
+				},
+				{
+					"name": "Extract Text from Image",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": "test-image.png",
+									"description": "Upload PNG/JPG/JPEG image"
+								},
+								{
+									"key": "apiKey",
+									"value": "{{api_key}}",
+									"type": "text"
+								},
+								{
+									"key": "extractionType",
+									"value": "full",
+									"type": "text"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{api_url}}/api/extract",
+							"host": [
+								"{{api_url}}"
+							],
+							"path": [
+								"api",
+								"extract"
+							]
+						},
+						"description": "Extract text from image using Together AI Vision Model"
+					}
+				},
+				{
+					"name": "Extract Text from DOCX",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": "test.docx",
+									"description": "Upload Word document"
+								},
+								{
+									"key": "apiKey",
+									"value": "{{api_key}}",
+									"type": "text"
+								},
+								{
+									"key": "extractionType",
+									"value": "full",
+									"type": "text"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{api_url}}/api/extract",
+							"host": [
+								"{{api_url}}"
+							],
+							"path": [
+								"api",
+								"extract"
+							]
+						},
+						"description": "Extract text from DOCX file"
+					}
+				}
+			]
+		},
+		{
+			"name": "Extraction History",
+			"item": [
+				{
+					"name": "Get All Extractions",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "X-API-Key",
+								"value": "{{api_key}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{backend_url}}/api/extractions?page=1&limit=20",
+							"host": [
+								"{{backend_url}}"
+							],
+							"path": [
+								"api",
+								"extractions"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "20"
+								}
+							]
+						},
+						"description": "Get extraction history for your API key"
+					}
+				},
+				{
+					"name": "Get Extraction by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "X-API-Key",
+								"value": "{{api_key}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{backend_url}}/api/extractions/:extractionId",
+							"host": [
+								"{{backend_url}}"
+							],
+							"path": [
+								"api",
+								"extractions",
+								":extractionId"
+							],
+							"variable": [
+								{
+									"key": "extractionId",
+									"value": "ENTER_EXTRACTION_ID_HERE"
+								}
+							]
+						},
+						"description": "Get full details of a specific extraction including extracted text"
+					}
+				}
+			]
+		}
+	]
+}

@@ -216,4 +216,97 @@ router.get('/stats', verifyAdminKey, async (req, res) => {
   }
 });
 
+/**
+ * POST /api/admin/connection-token
+ * Generate a connection token for API-Backend communication
+ */
+router.post('/connection-token', verifyAdminKey, async (req, res) => {
+  try {
+    const { name, description, expiresInDays } = req.body;
+
+    // Generate connection token
+    const connectionToken = generateApiKey();
+    const hashedToken = hashApiKey(connectionToken);
+
+    // Calculate expiration date
+    const expiresAt = expiresInDays
+      ? new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000)
+      : null;
+
+    // Create token document (using ApiKey model with special flag)
+    const tokenDoc = new ApiKey({
+      key: connectionToken.substring(0, 8) + '...', // Store only prefix
+      hashedKey: hashedToken,
+      name: name || 'Connection Token',
+      description: description || 'Internal API-Backend connection token',
+      isActive: true,
+      rateLimit: {
+        maxRequests: 10000, // Higher limit for internal use
+        windowMs: 900000,
+      },
+    });
+
+    await tokenDoc.save();
+
+    res.status(201).json({
+      success: true,
+      message: 'Connection token created successfully',
+      data: {
+        id: tokenDoc._id,
+        connectionToken, // Full token - shown only once!
+        name: tokenDoc.name,
+        description: tokenDoc.description,
+        expiresAt,
+        createdAt: tokenDoc.createdAt,
+      },
+      warning: 'Save this connection token securely. It will not be shown again!',
+      usage: {
+        header: 'X-Internal-Secret',
+        value: connectionToken,
+        example: `curl -H "X-Internal-Secret: ${connectionToken}" ...`,
+      },
+    });
+  } catch (error) {
+    console.error('Error creating connection token:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Error creating connection token',
+    });
+  }
+});
+
+/**
+ * GET /api/admin/connection-tokens
+ * List all connection tokens
+ */
+router.get('/connection-tokens', verifyAdminKey, async (req, res) => {
+  try {
+    // For now, we use the same ApiKey model
+    // In production, you might want a separate ConnectionToken model
+    const tokens = await ApiKey.find()
+      .select('-hashedKey -__v')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.json({
+      success: true,
+      data: tokens.map(token => ({
+        id: token._id,
+        name: token.name,
+        description: token.description,
+        isActive: token.isActive,
+        createdAt: token.createdAt,
+        lastUsed: token.lastUsed,
+        usageCount: token.usageCount,
+      })),
+    });
+  } catch (error) {
+    console.error('Error fetching connection tokens:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Error fetching connection tokens',
+    });
+  }
+});
+
 module.exports = router;
