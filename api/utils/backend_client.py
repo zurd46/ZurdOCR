@@ -16,6 +16,38 @@ class BackendClient:
         self.base_url = settings.backend_url
         self.timeout = httpx.Timeout(10.0)
 
+    async def validate_api_key(self, api_key: str) -> bool:
+        """
+        Validate API key with backend and increment usage count.
+
+        Args:
+            api_key: API key to validate
+
+        Returns:
+            True if valid, False otherwise
+        """
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                response = await client.post(
+                    f"{self.base_url}/api/internal/validate-key",
+                    json={"apiKey": api_key},
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-Internal-Secret": settings.backend_internal_secret
+                    }
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    return data.get("valid", False)
+                else:
+                    logger.error(f"API key validation failed: {response.status_code}")
+                    return False
+
+        except Exception as e:
+            logger.error(f"Error validating API key: {str(e)}")
+            return False
+
     async def log_extraction(
         self,
         extraction_id: str,

@@ -40,10 +40,12 @@ class ContactInfo(BaseModel):
 
 
 class SectionItem(BaseModel):
-    """Individual section item."""
+    """Individual section item with enhanced metadata."""
     section: str
     content: str
     items: List[str] = []
+    confidence: float = Field(default=1.0, description="Confidence score 0-1")
+    level: int = Field(default=1, description="Hierarchy level (1=main, 2=sub, etc.)")
 
 
 class StructuredData(BaseModel):

@@ -10,6 +10,58 @@ const { hashApiKey, hashIpAddress } = require('../utils/crypto');
 const router = express.Router();
 
 /**
+ * POST /api/internal/validate-key
+ * Validate API key and increment usage
+ */
+router.post('/validate-key', verifyInternalSecret, async (req, res) => {
+  try {
+    const { apiKey } = req.body;
+
+    if (!apiKey) {
+      return res.status(400).json({
+        success: false,
+        error: 'API key required',
+      });
+    }
+
+    // Hash the provided key
+    const hashedKey = hashApiKey(apiKey);
+
+    // Find API key in database
+    const ApiKey = require('../models/ApiKey');
+    const keyDoc = await ApiKey.findOne({
+      hashedKey,
+      isActive: true
+    });
+
+    if (!keyDoc) {
+      return res.status(401).json({
+        success: false,
+        error: 'Invalid or inactive API key',
+      });
+    }
+
+    // Increment usage
+    await keyDoc.incrementUsage();
+
+    res.json({
+      success: true,
+      valid: true,
+      keyInfo: {
+        name: keyDoc.name,
+        rateLimit: keyDoc.rateLimit,
+      },
+    });
+  } catch (error) {
+    console.error('Error validating API key:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Error validating API key',
+    });
+  }
+});
+
+/**
  * POST /api/internal/log-extraction
  * Log extraction from FastAPI service
  */

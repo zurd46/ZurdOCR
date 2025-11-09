@@ -117,6 +117,11 @@ async def extract_text(
         if not api_key or len(api_key) < 10:
             raise HTTPException(status_code=401, detail="Invalid API key")
 
+        # Validate API key with backend (increments usage count and lastUsed)
+        is_valid = await backend_client.validate_api_key(api_key)
+        if not is_valid:
+            raise HTTPException(status_code=401, detail="Invalid or inactive API key")
+
         # Validate extraction type
         if extraction_type not in ["full", "selective"]:
             raise HTTPException(
