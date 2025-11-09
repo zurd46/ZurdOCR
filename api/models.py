@@ -47,15 +47,10 @@ class SectionItem(BaseModel):
 
 
 class StructuredData(BaseModel):
-    """Structured data extracted from document."""
+    """Structured data extracted from document - works with ANY document type."""
     personal_info: PersonalInfo
     contact: ContactInfo
-    education: List[SectionItem] = []
-    experience: List[SectionItem] = []
-    skills: List[SectionItem] = []
-    projects: List[SectionItem] = []
-    certifications: List[SectionItem] = []
-    languages: List[str] = []  # Changed to List[str] for direct language entries
+    sections: List[SectionItem] = []  # All sections detected dynamically
     raw_text: str
 
 

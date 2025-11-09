@@ -23,52 +23,14 @@ class TextParser:
         try:
             logger.info("Starting comprehensive CV parsing...")
 
-            # Extract languages using pattern matching first
-            extracted_languages = TextParser._extract_languages(text)
-
-            # Also try to extract from sections
-            language_sections = TextParser._extract_sections(
-                text,
-                ["Sprachen", "Languages", "Sprachkenntnisse", "SPRACHEN"]
-            )
-
-            # Combine both methods
-            all_languages = extracted_languages.copy()
-            if language_sections:
-                for section in language_sections:
-                    for item in section.get('items', []):
-                        if item not in all_languages and len(item) > 3:
-                            all_languages.append(item)
-
             # Dynamische Sektion-Erkennung - findet ALLE Sektionen automatisch
+            # Funktioniert mit JEDEM PDF-Typ (Rechnung, CV, Vertrag, etc.)
             all_sections = TextParser._detect_all_sections(text)
-
-            # Kategorisiere die gefundenen Sektionen basierend auf Keywords
-            education = TextParser._filter_sections_by_keywords(
-                all_sections, ["bildung", "ausbildung", "education", "schulbildung", "akademisch"]
-            )
-            experience = TextParser._filter_sections_by_keywords(
-                all_sections, ["beruf", "erfahrung", "experience", "work", "tätig"]
-            )
-            skills = TextParser._filter_sections_by_keywords(
-                all_sections, ["fähigkeiten", "skills", "kenntnisse", "kompetenz", "technisch", "framework", "programmier"]
-            )
-            projects = TextParser._filter_sections_by_keywords(
-                all_sections, ["projekt", "project", "entwicklung"]
-            )
-            certifications = TextParser._filter_sections_by_keywords(
-                all_sections, ["zertifikat", "certification", "weiterbildung", "kurs"]
-            )
 
             structured_data = {
                 "personal_info": TextParser._extract_personal_info(text),
                 "contact": TextParser._extract_contact_info(text),
-                "education": education,
-                "experience": experience,
-                "skills": skills,
-                "projects": projects,
-                "certifications": certifications,
-                "languages": all_languages,
+                "sections": all_sections,  # Alle Sektionen ohne Kategorisierung
                 "raw_text": text
             }
 
@@ -76,17 +38,12 @@ class TextParser:
             return structured_data
 
         except Exception as e:
-            logger.error(f"Error parsing CV: {str(e)}", exc_info=True)
+            logger.error(f"Error parsing document: {str(e)}", exc_info=True)
             # Return raw text even on error
             return {
                 "personal_info": {},
                 "contact": {},
-                "education": [],
-                "experience": [],
-                "skills": [],
-                "projects": [],
-                "certifications": [],
-                "languages": [],
+                "sections": [],
                 "raw_text": text
             }
 
@@ -380,82 +337,6 @@ class TextParser:
 
         return contact
 
-    @staticmethod
-    def _extract_sections(text: str, section_headers: List[str]) -> List[Dict[str, Any]]:
-        """
-        Extract sections with COMPREHENSIVE header detection.
-
-        This method tries multiple strategies to find and extract section content.
-        """
-        sections = []
-
-        logger.info(f"Looking for sections: {section_headers}")
-
-        for header in section_headers:
-            # Try multiple header patterns - more flexible
-            header_patterns = [
-                rf'(?:^|\n)\s*{re.escape(header)}\s*(?:\n|:|$)',  # Exact match
-                rf'(?:^|\n)\s*{re.escape(header.upper())}\s*(?:\n|:|$)',  # Uppercase
-                rf'(?:^|\n)\s*{re.escape(header.lower())}\s*(?:\n|:|$)',  # Lowercase
-                rf'(?:^|\n)\s*\*\*\s*{re.escape(header)}\s*\*\*\s*(?:\n|:|$)',  # Bold markdown
-                rf'(?:^|\n)#{1,3}\s*{re.escape(header)}\s*(?:\n|$)',  # Markdown heading
-                rf'(?:^|\n){re.escape(header)}\s*\n',  # Header directly followed by newline
-            ]
-
-            section_found = False
-            for pattern in header_patterns:
-                match = re.search(pattern, text, re.IGNORECASE | re.MULTILINE)
-
-                if match:
-                    logger.info(f"Found section: {header} at position {match.start()}")
-                    section_found = True
-                    start_idx = match.end()
-
-                    # Find end of section - look for next major header
-                    # All common CV section headers (comprehensive list)
-                    all_headers = [
-                        'Bildung', 'Ausbildung', 'Education', 'Schulbildung', 'BILDUNG',
-                        'Berufserfahrung', 'Erfahrung', 'Experience', 'Work Experience', 'BERUFSERFAHRUNG',
-                        'Fähigkeiten', 'Skills', 'Kenntnisse', 'Kompetenzen', 'Technische Fähigkeiten', 'TECHNISCHE FÄHIGKEITEN',
-                        'Projekte', 'Projects', 'Projekte & Entwicklungen', 'PROJEKTE',
-                        'Zertifikate', 'Certifications', 'Weiterbildung', 'ZERTIFIKATE',
-                        'Sprachen', 'Languages', 'Sprachkenntnisse', 'SPRACHEN',
-                        'Referenzen', 'References',
-                        'Hobbys', 'Hobbies', 'Interessen', 'Interests',
-                        'Profil', 'Profile', 'Zusammenfassung', 'Summary',
-                        'PROGRAMMIERSPRACHEN', 'AI/ML-FRAMEWORKS', 'FRAMEWORKS & TOOLS'
-                    ]
-
-                    # Create pattern for next section
-                    next_section_pattern = r'\n\s*(?:' + '|'.join(re.escape(h) for h in all_headers) + r')\s*(?:\n|:)'
-                    next_match = re.search(next_section_pattern, text[start_idx:], re.IGNORECASE)
-
-                    if next_match:
-                        end_idx = start_idx + next_match.start()
-                    else:
-                        # Take rest of document or next 2000 chars
-                        end_idx = min(start_idx + 2000, len(text))
-
-                    content = text[start_idx:end_idx].strip()
-
-                    if content:
-                        items = TextParser._split_content_items(content)
-
-                        section_data = {
-                            "section": header,
-                            "content": content,
-                            "items": items
-                        }
-
-                        sections.append(section_data)
-                        logger.info(f"Extracted {len(items)} items from {header}")
-
-                    break  # Found section, stop trying patterns
-
-            if section_found:
-                break  # Found with one header variation, no need to try others
-
-        return sections
 
     @staticmethod
     def _split_content_items(content: str) -> List[str]:

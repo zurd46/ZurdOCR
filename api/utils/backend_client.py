@@ -78,7 +78,7 @@ class BackendClient:
                     },
                     headers={
                         "Content-Type": "application/json",
-                        "X-Internal-Secret": settings.backend_url  # Add internal auth
+                        "X-Internal-Secret": settings.backend_internal_secret
                     }
                 )
 

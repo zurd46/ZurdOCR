@@ -16,7 +16,8 @@ class Settings(BaseSettings):
     together_api_key: str
 
     # Backend Service
-    backend_url: str = "http://localhost:3000"
+    backend_url: str = "http://localhost:3001"
+    backend_internal_secret: str = "change-this-secret-key-in-production"
 
     # File Upload
     max_file_size_mb: int = 10

@@ -198,26 +198,48 @@
                     return;
                 }
 
-                keysList.innerHTML = data.data.map(key => `
-                    <div class="bg-gray-700 rounded-lg p-4 flex justify-between items-center">
-                        <div>
-                            <h3 class="font-semibold text-white">${key.name}</h3>
-                            <p class="text-sm text-gray-400">${key.description || 'Keine Beschreibung'}</p>
-                            <p class="text-xs text-gray-500 mt-1">Erstellt: ${new Date(key.createdAt).toLocaleDateString('de-DE')}</p>
-                            <p class="text-xs text-gray-500">Verwendungen: ${key.usageCount}</p>
-                        </div>
-                        <div class="flex items-center gap-3">
-                            <span class="${key.isActive ? 'bg-green-600' : 'bg-red-600'} text-white text-xs px-3 py-1 rounded-full">
-                                ${key.isActive ? '✅ Aktiv' : '❌ Inaktiv'}
-                            </span>
-                            ${key.isActive ? `
-                                <button onclick="deactivateKey('${key._id}')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm transition">
-                                    Deaktivieren
-                                </button>
-                            ` : ''}
+                keysList.innerHTML = data.data.map(key => {
+                    const lastUsed = key.lastUsed
+                        ? new Date(key.lastUsed).toLocaleString('de-DE', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })
+                        : 'Nie verwendet';
+
+                    return `
+                    <div class="bg-gray-700 rounded-lg p-4">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <h3 class="font-semibold text-white">${key.name}</h3>
+                                <p class="text-sm text-gray-400">${key.description || 'Keine Beschreibung'}</p>
+                                <div class="mt-2 space-y-1">
+                                    <p class="text-xs text-gray-500">📅 Erstellt: ${new Date(key.createdAt).toLocaleDateString('de-DE')}</p>
+                                    <p class="text-xs text-gray-500">🔄 Verwendungen: ${key.usageCount || 0}</p>
+                                    <p class="text-xs text-gray-500">⏰ Zuletzt verwendet: ${lastUsed}</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start gap-3">
+                                <span class="${key.isActive ? 'bg-green-600' : 'bg-red-600'} text-white text-xs px-3 py-1 rounded-full">
+                                    ${key.isActive ? '✅ Aktiv' : '❌ Inaktiv'}
+                                </span>
+                                <div class="flex flex-col gap-2">
+                                    ${key.isActive ? `
+                                        <button onclick="deactivateKey('${key._id}')" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg text-sm transition">
+                                            Deaktivieren
+                                        </button>
+                                    ` : `
+                                        <button onclick="permanentlyDeleteKey('${key._id}')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm transition">
+                                            🗑️ Löschen
+                                        </button>
+                                    `}
+                                </div>
+                            </div>
                         </div>
                     </div>
-                `).join('');
+                `}).join('');
             } catch (error) {
                 console.error('Error loading keys:', error);
                 document.getElementById('keysList').innerHTML = '<p class="text-red-400 text-center py-8">Fehler beim Laden der Keys</p>';
@@ -286,6 +308,30 @@
                 loadStats();
             } catch (error) {
                 alert('Fehler beim Deaktivieren: ' + error.message);
+            }
+        }
+
+        async function permanentlyDeleteKey(keyId) {
+            if (!confirm('⚠️ WARNUNG: Dieser API Key wird PERMANENT gelöscht!\n\nDiese Aktion kann nicht rückgängig gemacht werden.\n\nFortfahren?')) return;
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/admin/keys/${keyId}/permanent`, {
+                    method: 'DELETE',
+                    headers: {
+                        'X-Admin-Key': getAdminSecret()
+                    }
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Failed to delete');
+                }
+
+                alert('✅ API Key wurde permanent gelöscht');
+                loadKeys();
+                loadStats();
+            } catch (error) {
+                alert('❌ Fehler beim Löschen: ' + error.message);
             }
         }
 

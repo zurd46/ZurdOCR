@@ -148,15 +148,11 @@ async def extract_text(
             parsed_data = text_parser.parse_cv(extracted_text)
 
             # Create structured data object from parsed results
+            # Universal structure - works with ANY document type
             structured_data = StructuredData(
                 personal_info=PersonalInfo(**parsed_data.get('personal_info', {})),
                 contact=ContactInfo(**parsed_data.get('contact', {})),
-                education=[SectionItem(**item) for item in parsed_data.get('education', [])],
-                experience=[SectionItem(**item) for item in parsed_data.get('experience', [])],
-                skills=[SectionItem(**item) for item in parsed_data.get('skills', [])],
-                projects=[SectionItem(**item) for item in parsed_data.get('projects', [])],
-                certifications=[SectionItem(**item) for item in parsed_data.get('certifications', [])],
-                languages=parsed_data.get('languages', []),  # Now a simple list of strings
+                sections=[SectionItem(**item) for item in parsed_data.get('sections', [])],
                 raw_text=extracted_text
             )
         except Exception as parse_error:
@@ -165,12 +161,7 @@ async def extract_text(
             structured_data = StructuredData(
                 personal_info=PersonalInfo(),
                 contact=ContactInfo(),
-                education=[],
-                experience=[],
-                skills=[],
-                projects=[],
-                certifications=[],
-                languages=[],
+                sections=[],
                 raw_text=extracted_text
             )
 

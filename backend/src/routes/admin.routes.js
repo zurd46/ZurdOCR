@@ -98,7 +98,7 @@ router.get('/keys', verifyAdminKey, validatePagination, async (req, res) => {
 
 /**
  * DELETE /api/admin/keys/:id
- * Deactivate an API key
+ * Deactivate an API key (soft delete)
  */
 router.delete('/keys/:id', verifyAdminKey, async (req, res) => {
   try {
@@ -125,6 +125,46 @@ router.delete('/keys/:id', verifyAdminKey, async (req, res) => {
     res.status(500).json({
       success: false,
       error: 'Error deactivating API key',
+    });
+  }
+});
+
+/**
+ * DELETE /api/admin/keys/:id/permanent
+ * Permanently delete an API key (hard delete)
+ */
+router.delete('/keys/:id/permanent', verifyAdminKey, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const keyDoc = await ApiKey.findById(id);
+
+    if (!keyDoc) {
+      return res.status(404).json({
+        success: false,
+        error: 'API key not found',
+      });
+    }
+
+    // Only allow permanent deletion of inactive keys
+    if (keyDoc.isActive) {
+      return res.status(400).json({
+        success: false,
+        error: 'Cannot permanently delete active API key. Deactivate it first.',
+      });
+    }
+
+    await ApiKey.findByIdAndDelete(id);
+
+    res.json({
+      success: true,
+      message: 'API key permanently deleted',
+    });
+  } catch (error) {
+    console.error('Error permanently deleting API key:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Error permanently deleting API key',
     });
   }
 });
