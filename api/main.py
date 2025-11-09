@@ -140,21 +140,36 @@ async def extract_text(
             mime_type
         )
 
-        # Parse extracted text into structured data
-        parsed_data = text_parser.parse_cv(extracted_text)
+        # Try to parse extracted text into structured data (optional - may not always work)
+        try:
+            parsed_data = text_parser.parse_cv(extracted_text)
 
-        # Create structured data object
-        structured_data = StructuredData(
-            personal_info=PersonalInfo(**parsed_data['personal_info']),
-            contact=ContactInfo(**parsed_data['contact']),
-            education=[SectionItem(**item) for item in parsed_data['education']],
-            experience=[SectionItem(**item) for item in parsed_data['experience']],
-            skills=[SectionItem(**item) for item in parsed_data['skills']],
-            projects=[SectionItem(**item) for item in parsed_data['projects']],
-            certifications=[SectionItem(**item) for item in parsed_data['certifications']],
-            languages=[SectionItem(**item) for item in parsed_data['languages']],
-            raw_text=extracted_text
-        )
+            # Create structured data object from parsed results
+            structured_data = StructuredData(
+                personal_info=PersonalInfo(**parsed_data.get('personal_info', {})),
+                contact=ContactInfo(**parsed_data.get('contact', {})),
+                education=[SectionItem(**item) for item in parsed_data.get('education', [])],
+                experience=[SectionItem(**item) for item in parsed_data.get('experience', [])],
+                skills=[SectionItem(**item) for item in parsed_data.get('skills', [])],
+                projects=[SectionItem(**item) for item in parsed_data.get('projects', [])],
+                certifications=[SectionItem(**item) for item in parsed_data.get('certifications', [])],
+                languages=[SectionItem(**item) for item in parsed_data.get('languages', [])],
+                raw_text=extracted_text
+            )
+        except Exception as parse_error:
+            # If parsing fails, return only raw text with empty structured fields
+            logger.warning(f"Failed to parse document structure: {str(parse_error)}")
+            structured_data = StructuredData(
+                personal_info=PersonalInfo(),
+                contact=ContactInfo(),
+                education=[],
+                experience=[],
+                skills=[],
+                projects=[],
+                certifications=[],
+                languages=[],
+                raw_text=extracted_text
+            )
 
         # Calculate processing time
         processing_time = (time.time() - start_time) * 1000  # Convert to ms
