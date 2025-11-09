@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  # FastAPI OCR Service
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: ocr-api
+    ports:
+      - "8000:8000"
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - API_ENV=${API_ENV:-development}
+      - TOGETHER_API_KEY=${TOGETHER_API_KEY}
+      - BACKEND_URL=http://backend:3000
+      - MAX_FILE_SIZE_MB=10
+      - UPLOAD_DIR=/app/uploads
+    volumes:
+      - ./api/uploads:/app/uploads
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - ocr-network
+
+  # Node.js Backend Service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ocr-backend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=${NODE_ENV:-development}
+      - PORT=3000
+      - MONGODB_URI=${MONGODB_URI}
+      - ADMIN_SECRET=${ADMIN_SECRET}
+      - API_KEY_SECRET=${API_KEY_SECRET}
+      - INTERNAL_SECRET=${INTERNAL_SECRET}
+      - ALLOWED_ORIGINS=http://localhost:8000
+      - RATE_LIMIT_WINDOW_MS=900000
+      - RATE_LIMIT_MAX_REQUESTS=100
+    restart: unless-stopped
+    networks:
+      - ocr-network
+
+networks:
+  ocr-network:
+    driver: bridge
+
+volumes:
+  api-uploads:
