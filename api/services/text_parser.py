@@ -129,68 +129,167 @@ class TextParser:
     @staticmethod
     def _detect_all_sections(text: str) -> List[Dict[str, Any]]:
         """
-        Automatically detect ALL sections in the document by finding headers.
-        This is completely dynamic and works with any CV structure.
+        Automatically detect ALL sections with deduplication, hierarchy, and confidence scoring.
+        Enhanced version with 4 major improvements.
         """
         sections = []
 
-        # Pattern to find potential section headers:
-        # - All uppercase words (e.g., "BERUFSERFAHRUNG", "EDUCATION")
-        # - Title case with specific endings (e.g., "Technische Fähigkeiten", "Work Experience")
-        # - Headers followed by newline or colon
+        # Patterns with confidence and hierarchy levels
         header_patterns = [
-            r'(?:^|\n)((?:[A-ZÄÖÜ][A-ZÄÖÜ\s&/-]{2,40}))(?:\n|:)',  # All caps headers
-            r'(?:^|\n)([A-ZÄÖÜ][a-zäöüß]+(?:\s+[A-ZÄÖÜa-zäöüß]+){0,4})(?:\n|:)',  # Title case
-            r'(?:^|\n)\*\*\s*([A-ZÄÖÜa-zäöüß\s&/-]+)\s*\*\*',  # Bold markdown
-            r'(?:^|\n)#{1,3}\s*([A-ZÄÖÜa-zäöüß\s&/-]+)',  # Markdown headings
+            (r'(?:^|\n)((?:[A-ZÄÖÜ][A-ZÄÖÜ\s&/-]{2,40}))(?:\n|:)', 0.95, 1),  # All caps = high conf, level 1
+            (r'(?:^|\n)([A-ZÄÖÜ][a-zäöüß]+(?:\s+[A-ZÄÖÜa-zäöüß]+){0,4})(?:\n|:)', 0.85, 2),  # Title = med, level 2
+            (r'(?:^|\n)\*\*\s*([A-ZÄÖÜa-zäöüß\s&/-]+)\s*\*\*', 0.90, 1),  # Bold = high conf
+            (r'(?:^|\n)#{1,3}\s*([A-ZÄÖÜa-zäöüß\s&/-]+)', 0.90, 1),  # Markdown = high conf
         ]
 
         found_headers = []
-        for pattern in header_patterns:
+        for pattern, confidence, level in header_patterns:
             for match in re.finditer(pattern, text, re.MULTILINE):
                 header = match.group(1).strip()
-                # Filter out very short headers and common false positives
                 if len(header) > 2 and not re.match(r'^\d+$', header):
                     found_headers.append({
                         'header': header,
                         'start': match.start(),
-                        'end': match.end()
+                        'end': match.end(),
+                        'confidence': confidence,
+                        'level': level
                     })
 
-        # Sort by position and remove duplicates
+        # Sort by position
         found_headers = sorted(found_headers, key=lambda x: x['start'])
+
+        # IMPROVEMENT 1: Deduplication with fuzzy matching
         unique_headers = []
         for header in found_headers:
-            # Check if not a duplicate or very similar
-            if not any(abs(h['start'] - header['start']) < 10 for h in unique_headers):
+            is_duplicate = False
+            for existing in unique_headers:
+                # Check position proximity
+                if abs(existing['start'] - header['start']) < 10:
+                    is_duplicate = True
+                    break
+                # Check semantic similarity
+                if TextParser._are_headers_similar(header['header'], existing['header']):
+                    is_duplicate = True
+                    break
+
+            if not is_duplicate:
                 unique_headers.append(header)
 
-        logger.info(f"Detected {len(unique_headers)} potential section headers")
+        logger.info(f"Detected {len(unique_headers)} unique section headers (deduplicated from {len(found_headers)})")
 
         # Extract content for each header
         for i, header_info in enumerate(unique_headers):
             start_pos = header_info['end']
 
-            # Find end position (next header or end of document)
+            # Find end position
             if i + 1 < len(unique_headers):
                 end_pos = unique_headers[i + 1]['start']
             else:
-                end_pos = min(start_pos + 3000, len(text))  # Max 3000 chars per section
+                end_pos = min(start_pos + 3000, len(text))
 
             content = text[start_pos:end_pos].strip()
 
-            if content and len(content) > 10:  # Only sections with substantial content
-                items = TextParser._split_content_items(content)
+            if content and len(content) > 10:
+                # IMPROVEMENT 2: Better item splitting
+                items = TextParser._split_content_items_improved(content)
 
                 sections.append({
                     "section": header_info['header'],
                     "content": content,
-                    "items": items
+                    "items": items,
+                    "confidence": header_info['confidence'],  # IMPROVEMENT 4: Confidence scores
+                    "level": header_info['level']  # IMPROVEMENT 3: Hierarchy
                 })
 
-                logger.info(f"Found section: {header_info['header']} ({len(items)} items)")
+                logger.info(f"Section: {header_info['header']} (L{header_info['level']}, C={header_info['confidence']:.2f}, {len(items)} items)")
 
         return sections
+
+    @staticmethod
+    def _are_headers_similar(header1: str, header2: str, threshold: float = 0.8) -> bool:
+        """Check if two headers are similar using word overlap (Jaccard similarity)."""
+        words1 = set(header1.lower().split())
+        words2 = set(header2.lower().split())
+
+        if not words1 or not words2:
+            return False
+
+        intersection = len(words1.intersection(words2))
+        union = len(words1.union(words2))
+        similarity = intersection / union if union > 0 else 0
+
+        return similarity >= threshold
+
+    @staticmethod
+    def _split_content_items_improved(content: str) -> List[str]:
+        """
+        IMPROVED: Split content into complete, meaningful chunks.
+        Prioritizes semantic completeness over simple line breaks.
+        """
+        items = []
+
+        # Strategy 1: Bullet points - keep complete bullets together
+        bullet_patterns = [
+            r'(?:^|\n)\s*[\u2022\u2023\u25E6\u2043\u2219\*\-•]\s*(.+?)(?=\n\s*[\u2022\u2023\u25E6\u2043\u2219\*\-•]|\n\n|$)',
+            r'(?:^|\n)\s*\d+[\.)]\s*(.+?)(?=\n\s*\d+[\.)]|\n\n|$)',
+        ]
+
+        for pattern in bullet_patterns:
+            matches = re.findall(pattern, content, re.DOTALL | re.MULTILINE)
+            if matches:
+                # Join lines within same bullet
+                items = [' '.join(m.strip().split('\n')) for m in matches if m.strip() and len(m.strip()) > 5]
+                if items:
+                    return items
+
+        # Strategy 2: Sentences
+        sentences = re.findall(r'([^.!?]+[.!?]+)', content)
+        if len(sentences) > 1:
+            items = [s.strip() for s in sentences if s.strip() and len(s.strip()) > 10]
+            if items:
+                return items
+
+        # Strategy 3: Paragraphs (double newlines)
+        paragraphs = re.split(r'\n\s*\n+', content)
+        if len(paragraphs) > 1:
+            items = [' '.join(p.strip().split('\n')) for p in paragraphs if p.strip() and len(p.strip()) > 10]
+            if items:
+                return items
+
+        # Strategy 4: Date-based splitting
+        date_splits = re.split(r'(?:^|\n)(?=\d{1,2}[/.]\d{4}|\d{4}\s*[-–—]\s*)', content, flags=re.MULTILINE)
+        if len(date_splits) > 1:
+            items = [' '.join(s.strip().split('\n')) for s in date_splits if s.strip() and len(s.strip()) > 15]
+            if items:
+                return items
+
+        # Strategy 5: Smart line grouping
+        lines = content.split('\n')
+        if len(lines) > 1:
+            smart_items = []
+            current_item = []
+
+            for line in lines:
+                line = line.strip()
+                if not line:
+                    continue
+
+                # Start new item if line looks like header or starts with capital
+                if current_item and line[0].isupper() and not current_item[-1].endswith((',', 'und', 'oder', 'mit')):
+                    smart_items.append(' '.join(current_item))
+                    current_item = [line]
+                else:
+                    current_item.append(line)
+
+            if current_item:
+                smart_items.append(' '.join(current_item))
+
+            items = [item for item in smart_items if len(item) > 10]
+            if len(items) > 1:
+                return items
+
+        # Fallback: whole content
+        return [content.strip()] if content.strip() else []
 
     @staticmethod
     def _filter_sections_by_keywords(sections: List[Dict[str, Any]], keywords: List[str]) -> List[Dict[str, Any]]:

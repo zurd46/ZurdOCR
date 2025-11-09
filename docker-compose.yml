@@ -12,7 +12,8 @@ services:
       - API_PORT=8000
       - API_ENV=${API_ENV:-development}
       - TOGETHER_API_KEY=${TOGETHER_API_KEY}
-      - BACKEND_URL=http://backend:3000
+      - BACKEND_URL=http://ocr-backend:3000
+      - BACKEND_INTERNAL_SECRET=${INTERNAL_SECRET}
       - MAX_FILE_SIZE_MB=10
       - UPLOAD_DIR=/app/uploads
     volumes:

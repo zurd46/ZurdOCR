@@ -57,25 +57,29 @@ app.add_middleware(
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
     """Handle HTTP exceptions."""
+    import json
+    error_response = ErrorResponse(
+        error=exc.detail,
+        detail=str(exc.detail)
+    )
     return JSONResponse(
         status_code=exc.status_code,
-        content=ErrorResponse(
-            error=exc.detail,
-            detail=str(exc.detail)
-        ).model_dump()
+        content=json.loads(error_response.model_dump_json())
     )
 
 
 @app.exception_handler(Exception)
 async def general_exception_handler(request: Request, exc: Exception):
     """Handle general exceptions."""
+    import json
     logger.error(f"Unhandled exception: {str(exc)}", exc_info=True)
+    error_response = ErrorResponse(
+        error="Internal server error",
+        detail="An unexpected error occurred"
+    )
     return JSONResponse(
         status_code=500,
-        content=ErrorResponse(
-            error="Internal server error",
-            detail="An unexpected error occurred"
-        ).model_dump()
+        content=json.loads(error_response.model_dump_json())
     )
 
 
