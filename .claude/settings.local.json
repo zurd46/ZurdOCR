@@ -15,7 +15,8 @@
       "Bash(timeout 8 docker-compose logs:*)",
       "Bash(curl:*)",
       "Bash(python:*)",
-      "Bash(cat:*)"
+      "Bash(cat:*)",
+      "Bash(ping:*)"
     ],
     "deny": [],
     "ask": []
