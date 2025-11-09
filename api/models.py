@@ -55,7 +55,7 @@ class StructuredData(BaseModel):
     skills: List[SectionItem] = []
     projects: List[SectionItem] = []
     certifications: List[SectionItem] = []
-    languages: List[SectionItem] = []
+    languages: List[str] = []  # Changed to List[str] for direct language entries
     raw_text: str
 
 

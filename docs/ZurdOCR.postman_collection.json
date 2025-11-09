@@ -296,6 +296,12 @@
 									"value": "full",
 									"type": "text",
 									"description": "full or selective"
+								},
+								{
+									"key": "language",
+									"value": "de",
+									"type": "text",
+									"description": "OCR language: de (German), en (English), fr (French), etc."
 								}
 							]
 						},
@@ -335,6 +341,12 @@
 									"key": "extractionType",
 									"value": "full",
 									"type": "text"
+								},
+								{
+									"key": "language",
+									"value": "en",
+									"type": "text",
+									"description": "OCR language code"
 								}
 							]
 						},
@@ -348,7 +360,7 @@
 								"extract"
 							]
 						},
-						"description": "Extract text from image using Together AI Vision Model"
+						"description": "Extract text from image using PaddleOCR"
 					}
 				},
 				{

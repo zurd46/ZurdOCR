@@ -34,10 +34,16 @@ class OCRService:
         if lang not in self.paddle_ocr_instances:
             logger.info(f"Initializing PaddleOCR for language: {lang}")
             self.paddle_ocr_instances[lang] = PaddleOCR(
-                use_angle_cls=True,
+                use_angle_cls=True,  # Detect and correct text orientation
                 lang=lang,
                 use_gpu=False,  # Set to True if GPU available
-                show_log=False
+                show_log=False,
+                det_db_thresh=0.3,  # Lower threshold for better detection (default: 0.3)
+                det_db_box_thresh=0.5,  # Box threshold (default: 0.6)
+                rec_batch_num=6,  # Batch size for recognition (default: 6)
+                max_text_length=25,  # Maximum text length (default: 25)
+                use_space_char=True,  # Enable space character recognition
+                drop_score=0.3,  # Drop results with confidence < 0.3 (default: 0.5)
             )
         return self.paddle_ocr_instances[lang]
 

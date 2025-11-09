@@ -156,7 +156,7 @@ async def extract_text(
                 skills=[SectionItem(**item) for item in parsed_data.get('skills', [])],
                 projects=[SectionItem(**item) for item in parsed_data.get('projects', [])],
                 certifications=[SectionItem(**item) for item in parsed_data.get('certifications', [])],
-                languages=[SectionItem(**item) for item in parsed_data.get('languages', [])],
+                languages=parsed_data.get('languages', []),  # Now a simple list of strings
                 raw_text=extracted_text
             )
         except Exception as parse_error:

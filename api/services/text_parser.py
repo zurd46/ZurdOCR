@@ -23,33 +23,52 @@ class TextParser:
         try:
             logger.info("Starting comprehensive CV parsing...")
 
+            # Extract languages using pattern matching first
+            extracted_languages = TextParser._extract_languages(text)
+
+            # Also try to extract from sections
+            language_sections = TextParser._extract_sections(
+                text,
+                ["Sprachen", "Languages", "Sprachkenntnisse", "SPRACHEN"]
+            )
+
+            # Combine both methods
+            all_languages = extracted_languages.copy()
+            if language_sections:
+                for section in language_sections:
+                    for item in section.get('items', []):
+                        if item not in all_languages and len(item) > 3:
+                            all_languages.append(item)
+
+            # Dynamische Sektion-Erkennung - findet ALLE Sektionen automatisch
+            all_sections = TextParser._detect_all_sections(text)
+
+            # Kategorisiere die gefundenen Sektionen basierend auf Keywords
+            education = TextParser._filter_sections_by_keywords(
+                all_sections, ["bildung", "ausbildung", "education", "schulbildung", "akademisch"]
+            )
+            experience = TextParser._filter_sections_by_keywords(
+                all_sections, ["beruf", "erfahrung", "experience", "work", "tätig"]
+            )
+            skills = TextParser._filter_sections_by_keywords(
+                all_sections, ["fähigkeiten", "skills", "kenntnisse", "kompetenz", "technisch", "framework", "programmier"]
+            )
+            projects = TextParser._filter_sections_by_keywords(
+                all_sections, ["projekt", "project", "entwicklung"]
+            )
+            certifications = TextParser._filter_sections_by_keywords(
+                all_sections, ["zertifikat", "certification", "weiterbildung", "kurs"]
+            )
+
             structured_data = {
                 "personal_info": TextParser._extract_personal_info(text),
                 "contact": TextParser._extract_contact_info(text),
-                "education": TextParser._extract_sections(
-                    text,
-                    ["Bildung", "Ausbildung", "Education", "Schulbildung", "Akademische Ausbildung", "BILDUNG"]
-                ),
-                "experience": TextParser._extract_sections(
-                    text,
-                    ["Berufserfahrung", "Erfahrung", "Experience", "Work Experience", "Beruflicher Werdegang", "BERUFSERFAHRUNG"]
-                ),
-                "skills": TextParser._extract_sections(
-                    text,
-                    ["Fähigkeiten", "Skills", "Kenntnisse", "Kompetenzen", "Technische Fähigkeiten", "TECHNISCHE FÄHIGKEITEN", "Technische Fähigkeiten"]
-                ),
-                "projects": TextParser._extract_sections(
-                    text,
-                    ["Projekte", "Projects", "Eigene Projekte", "PROJEKTE", "Projekte & Entwicklungen", "Projekte und Entwicklungen"]
-                ),
-                "certifications": TextParser._extract_sections(
-                    text,
-                    ["Zertifikate", "Zertifizierungen", "Certifications", "Weiterbildung", "ZERTIFIKATE"]
-                ),
-                "languages": TextParser._extract_sections(
-                    text,
-                    ["Sprachen", "Languages", "Sprachkenntnisse", "SPRACHEN"]
-                ),
+                "education": education,
+                "experience": experience,
+                "skills": skills,
+                "projects": projects,
+                "certifications": certifications,
+                "languages": all_languages,
                 "raw_text": text
             }
 
@@ -125,6 +144,111 @@ class TextParser:
                 break
 
         return info
+
+    @staticmethod
+    def _extract_languages(text: str) -> List[str]:
+        """Extract language skills from text."""
+        languages = []
+
+        # Common language patterns
+        language_patterns = [
+            r'(Deutsch|German)[\s:]*(?:\()?([Mm]uttersprache|[Nn]ative|[Cc]\d+|[Ff]ließend|[Ff]luent)',
+            r'(Englisch|English)[\s:]*(?:\()?([Mm]uttersprache|[Nn]ative|[Cc]\d+|[Ff]ließend|[Ff]luent)',
+            r'(Französisch|French)[\s:]*(?:\()?([Mm]uttersprache|[Nn]ative|[Cc]\d+|[Ff]ließend|[Ff]luent)',
+            r'(Italienisch|Italian)[\s:]*(?:\()?([Mm]uttersprache|[Nn]ative|[Cc]\d+|[Ff]ließend|[Ff]luent)',
+            r'(Spanisch|Spanish)[\s:]*(?:\()?([Mm]uttersprache|[Nn]ative|[Cc]\d+|[Ff]ließend|[Ff]luent)',
+        ]
+
+        for pattern in language_patterns:
+            matches = re.findall(pattern, text, re.IGNORECASE)
+            for match in matches:
+                lang_entry = f"{match[0]}: {match[1]}"
+                if lang_entry not in languages:
+                    languages.append(lang_entry)
+                    logger.info(f"Extracted language: {lang_entry}")
+
+        return languages
+
+    @staticmethod
+    def _detect_all_sections(text: str) -> List[Dict[str, Any]]:
+        """
+        Automatically detect ALL sections in the document by finding headers.
+        This is completely dynamic and works with any CV structure.
+        """
+        sections = []
+
+        # Pattern to find potential section headers:
+        # - All uppercase words (e.g., "BERUFSERFAHRUNG", "EDUCATION")
+        # - Title case with specific endings (e.g., "Technische Fähigkeiten", "Work Experience")
+        # - Headers followed by newline or colon
+        header_patterns = [
+            r'(?:^|\n)((?:[A-ZÄÖÜ][A-ZÄÖÜ\s&/-]{2,40}))(?:\n|:)',  # All caps headers
+            r'(?:^|\n)([A-ZÄÖÜ][a-zäöüß]+(?:\s+[A-ZÄÖÜa-zäöüß]+){0,4})(?:\n|:)',  # Title case
+            r'(?:^|\n)\*\*\s*([A-ZÄÖÜa-zäöüß\s&/-]+)\s*\*\*',  # Bold markdown
+            r'(?:^|\n)#{1,3}\s*([A-ZÄÖÜa-zäöüß\s&/-]+)',  # Markdown headings
+        ]
+
+        found_headers = []
+        for pattern in header_patterns:
+            for match in re.finditer(pattern, text, re.MULTILINE):
+                header = match.group(1).strip()
+                # Filter out very short headers and common false positives
+                if len(header) > 2 and not re.match(r'^\d+$', header):
+                    found_headers.append({
+                        'header': header,
+                        'start': match.start(),
+                        'end': match.end()
+                    })
+
+        # Sort by position and remove duplicates
+        found_headers = sorted(found_headers, key=lambda x: x['start'])
+        unique_headers = []
+        for header in found_headers:
+            # Check if not a duplicate or very similar
+            if not any(abs(h['start'] - header['start']) < 10 for h in unique_headers):
+                unique_headers.append(header)
+
+        logger.info(f"Detected {len(unique_headers)} potential section headers")
+
+        # Extract content for each header
+        for i, header_info in enumerate(unique_headers):
+            start_pos = header_info['end']
+
+            # Find end position (next header or end of document)
+            if i + 1 < len(unique_headers):
+                end_pos = unique_headers[i + 1]['start']
+            else:
+                end_pos = min(start_pos + 3000, len(text))  # Max 3000 chars per section
+
+            content = text[start_pos:end_pos].strip()
+
+            if content and len(content) > 10:  # Only sections with substantial content
+                items = TextParser._split_content_items(content)
+
+                sections.append({
+                    "section": header_info['header'],
+                    "content": content,
+                    "items": items
+                })
+
+                logger.info(f"Found section: {header_info['header']} ({len(items)} items)")
+
+        return sections
+
+    @staticmethod
+    def _filter_sections_by_keywords(sections: List[Dict[str, Any]], keywords: List[str]) -> List[Dict[str, Any]]:
+        """
+        Filter sections by matching keywords in section names.
+        Case-insensitive matching.
+        """
+        filtered = []
+        for section in sections:
+            section_name_lower = section['section'].lower()
+            if any(keyword.lower() in section_name_lower for keyword in keywords):
+                filtered.append(section)
+                logger.info(f"Matched section '{section['section']}' with keywords {keywords}")
+
+        return filtered
 
     @staticmethod
     def _extract_contact_info(text: str) -> Dict[str, Optional[str]]:
@@ -243,6 +367,17 @@ class TextParser:
                     logger.info(f"Extracted website: {website}")
                     break
 
+        # Try to extract LinkedIn from inline mentions
+        if not contact['linkedin']:
+            # Look for LinkedIn profile mentions in the text
+            linkedin_inline = re.search(r'linkedin[\.com/]*([a-zA-Z0-9_-]{3,})', text, re.IGNORECASE)
+            if linkedin_inline and linkedin_inline.group(1):
+                username = linkedin_inline.group(1)
+                # Filter out common false positives
+                if username.lower() not in ['academy', 'learning', 'profile', 'company']:
+                    contact['linkedin'] = f"https://linkedin.com/in/{username}"
+                    logger.info(f"Extracted LinkedIn (inline): {contact['linkedin']}")
+
         return contact
 
     @staticmethod
@@ -344,9 +479,25 @@ class TextParser:
                     logger.info(f"Split by bullets: found {len(items)} items")
                     return items
 
-        # Strategy 2: Date-based splitting (for experience/education)
-        # Patterns: "MM/YYYY", "YYYY - YYYY", "seit YYYY", "ab YYYY"
-        date_pattern = r'(?:^|\n)(?=\d{1,2}/\d{4}|\d{4}\s*[-–—]\s*(?:\d{4}|heute|present)|seit\s+\d{4}|ab\s+\d{4})'
+        # Strategy 2: Project name splitting (for projects sections)
+        # Look for project names followed by descriptions (common pattern: Title\nDescription)
+        project_pattern = r'(?:^|\n)([A-Z][A-Za-z0-9\s\-]+(?:\s+[-–—]\s+[A-Za-z\s]+)?)\n(?=[A-Z])'
+        project_splits = re.split(project_pattern, content, flags=re.MULTILINE)
+        if len(project_splits) > 3:  # At least 2 projects (title + content pairs)
+            items = []
+            for i in range(1, len(project_splits), 2):
+                if i + 1 < len(project_splits):
+                    project_title = project_splits[i].strip()
+                    project_content = project_splits[i + 1].strip()
+                    if project_content and len(project_content) > 20:
+                        items.append(f"{project_title}\n{project_content}")
+            if len(items) > 0:
+                logger.info(f"Split by project titles: found {len(items)} items")
+                return items
+
+        # Strategy 3: Date-based splitting (for experience/education)
+        # Patterns: "MM/YYYY", "YYYY - YYYY", "seit YYYY", "ab YYYY", standalone years
+        date_pattern = r'(?:^|\n)(?=\d{1,2}/\d{4}|\d{4}\s*[-–—]\s*(?:\d{4}|heute|present|PRESENT)|seit\s+\d{4}|ab\s+\d{4}|\b\d{4}\n)'
         date_splits = re.split(date_pattern, content, flags=re.MULTILINE)
         if len(date_splits) > 1:
             items = [s.strip() for s in date_splits if s.strip() and len(s.strip()) > 10]
@@ -354,7 +505,7 @@ class TextParser:
                 logger.info(f"Split by dates: found {len(items)} items")
                 return items
 
-        # Strategy 3: Double newlines (paragraphs)
+        # Strategy 4: Double newlines (paragraphs)
         paragraphs = re.split(r'\n\s*\n+', content)
         if len(paragraphs) > 1:
             items = [p.strip() for p in paragraphs if p.strip() and len(p.strip()) > 10]
@@ -362,7 +513,7 @@ class TextParser:
                 logger.info(f"Split by paragraphs: found {len(items)} items")
                 return items
 
-        # Strategy 4: Single newlines (for simple lists)
+        # Strategy 5: Single newlines (for simple lists)
         lines = content.split('\n')
         if len(lines) > 1:
             items = [line.strip() for line in lines if line.strip() and len(line.strip()) > 5]
@@ -370,7 +521,7 @@ class TextParser:
                 logger.info(f"Split by lines: found {len(items)} items")
                 return items
 
-        # Strategy 5: Return whole content as single item
+        # Strategy 6: Return whole content as single item
         if content.strip():
             logger.info("Returning content as single item")
             return [content.strip()]
