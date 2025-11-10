@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n_with_zurdocr
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=false
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_ENV=production
+      - EXECUTIONS_PROCESS=main
+      - N8N_METRICS=false
+      # Custom nodes directory
+      - N8N_CUSTOM_EXTENSIONS=/data/custom
+    volumes:
+      - n8n_data:/home/node/.n8n
+      # Mount the built plugin
+      - ./plugins/n8n/dist:/data/custom/n8n-nodes-zurdocr:ro
+      - ./plugins/n8n/package.json:/data/custom/n8n-nodes-zurdocr/package.json:ro
+    networks:
+      - zurdocr_network
+    depends_on:
+      - zurdocr-backend
+    restart: unless-stopped
+
+  zurdocr-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: zurdocr_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - API_KEY=${API_KEY:-zurdocr-dev-key-123456}
+      - UPLOAD_DIR=/app/uploads
+      - LOG_LEVEL=INFO
+      - USE_GPU=false
+      - CORS_ORIGINS=["http://localhost:5678"]
+    volumes:
+      - ./backend/uploads:/app/uploads
+      - ./backend/models:/app/models
+    networks:
+      - zurdocr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  n8n_data:
+    driver: local
+
+networks:
+  zurdocr_network:
+    driver: bridge

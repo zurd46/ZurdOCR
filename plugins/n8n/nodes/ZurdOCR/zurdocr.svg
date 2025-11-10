@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="60" height="60">
+  <defs>
+    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#4F46E5;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#7C3AED;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background circle -->
+  <circle cx="50" cy="50" r="45" fill="url(#grad1)"/>
+
+  <!-- Document icon -->
+  <rect x="25" y="20" width="35" height="45" rx="2" fill="white" opacity="0.9"/>
+  <line x1="30" y1="30" x2="55" y2="30" stroke="#4F46E5" stroke-width="2" stroke-linecap="round"/>
+  <line x1="30" y1="38" x2="55" y2="38" stroke="#4F46E5" stroke-width="2" stroke-linecap="round"/>
+  <line x1="30" y1="46" x2="50" y2="46" stroke="#4F46E5" stroke-width="2" stroke-linecap="round"/>
+  <line x1="30" y1="54" x2="52" y2="54" stroke="#7C3AED" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- OCR scanning line effect -->
+  <line x1="25" y1="42" x2="60" y2="42" stroke="#FCD34D" stroke-width="1.5" opacity="0.8"/>
+
+  <!-- Magnifying glass for OCR -->
+  <circle cx="68" cy="68" r="10" fill="none" stroke="white" stroke-width="3"/>
+  <line x1="75" y1="75" x2="82" y2="82" stroke="white" stroke-width="3" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,499 @@
+{
+  "workflows": [
+    {
+      "name": "Simple OCR Processing",
+      "description": "Basic OCR workflow for processing a single image",
+      "nodes": [
+        {
+          "name": "Manual Trigger",
+          "type": "n8n-nodes-base.manualTrigger",
+          "typeVersion": 1,
+          "position": [250, 300]
+        },
+        {
+          "name": "HTTP Request - Download Image",
+          "type": "n8n-nodes-base.httpRequest",
+          "typeVersion": 3,
+          "position": [450, 300],
+          "parameters": {
+            "method": "GET",
+            "url": "https://via.placeholder.com/800x400/0066cc/FFFFFF?text=Sample+Invoice+Document",
+            "responseFormat": "file"
+          }
+        },
+        {
+          "name": "ZurdOCR - Extract Text",
+          "type": "n8n-nodes-zurdocr.zurdOCR",
+          "typeVersion": 1,
+          "position": [650, 300],
+          "parameters": {
+            "resource": "ocr",
+            "operation": "processImage",
+            "inputType": "binary",
+            "binaryProperty": "data",
+            "language": "auto"
+          },
+          "credentials": {
+            "zurdOCRApi": {
+              "id": "1",
+              "name": "ZurdOCR API"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Complete Document Processing Pipeline",
+      "description": "Full pipeline: OCR → Text Parsing → Structured Data Extraction",
+      "nodes": [
+        {
+          "name": "Webhook Trigger",
+          "type": "n8n-nodes-base.webhook",
+          "typeVersion": 1,
+          "position": [250, 300],
+          "parameters": {
+            "path": "process-document",
+            "responseMode": "responseNode",
+            "options": {}
+          }
+        },
+        {
+          "name": "ZurdOCR - OCR",
+          "type": "n8n-nodes-zurdocr.zurdOCR",
+          "typeVersion": 1,
+          "position": [450, 300],
+          "parameters": {
+            "resource": "ocr",
+            "operation": "processImage",
+            "inputType": "binary",
+            "binaryProperty": "data",
+            "language": "de",
+            "additionalOptions": {
+              "useGpu": true,
+              "confidenceThreshold": 0.7
+            }
+          },
+          "credentials": {
+            "zurdOCRApi": {
+              "id": "1",
+              "name": "ZurdOCR API"
+            }
+          }
+        },
+        {
+          "name": "ZurdOCR - Parse Text",
+          "type": "n8n-nodes-zurdocr.zurdOCR",
+          "typeVersion": 1,
+          "position": [650, 300],
+          "parameters": {
+            "resource": "textParsing",
+            "operation": "parseText",
+            "ocrResult": "={{ $json }}",
+            "additionalOptions": {
+              "minConfidence": 0.6
+            }
+          },
+          "credentials": {
+            "zurdOCRApi": {
+              "id": "1",
+              "name": "ZurdOCR API"
+            }
+          }
+        },
+        {
+          "name": "ZurdOCR - Extract Structured Data",
+          "type": "n8n-nodes-zurdocr.zurdOCR",
+          "typeVersion": 1,
+          "position": [850, 300],
+          "parameters": {
+            "resource": "structuredData",
+            "operation": "extract",
+            "parsedSections": "={{ $json.sections }}",
+            "schemaType": "invoice"
+          },
+          "credentials": {
+            "zurdOCRApi": {
+              "id": "1",
+              "name": "ZurdOCR API"
+            }
+          }
+        },
+        {
+          "name": "Save to Database",
+          "type": "n8n-nodes-base.postgres",
+          "typeVersion": 2,
+          "position": [1050, 300],
+          "parameters": {
+            "operation": "insert",
+            "table": "invoices",
+            "columns": "invoice_number, date, amount, vendor"
+          },
+          "credentials": {
+            "postgres": {
+              "id": "2",
+              "name": "PostgreSQL"
+            }
+          }
+        },
+        {
+          "name": "Respond to Webhook",
+          "type": "n8n-nodes-base.respondToWebhook",
+          "typeVersion": 1,
+          "position": [1250, 300],
+          "parameters": {
+            "responseBody": "={{ { \"status\": \"success\", \"data\": $json } }}",
+            "options": {}
+          }
+        }
+      ]
+    },
+    {
+      "name": "Batch Processing from URLs",
+      "description": "Process multiple images from URLs in a spreadsheet",
+      "nodes": [
+        {
+          "name": "Schedule Trigger",
+          "type": "n8n-nodes-base.scheduleTrigger",
+          "typeVersion": 1,
+          "position": [250, 300],
+          "parameters": {
+            "rule": {
+              "interval": [
+                {
+                  "field": "hours",
+                  "hoursInterval": 6
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Google Sheets - Read URLs",
+          "type": "n8n-nodes-base.googleSheets",
+          "typeVersion": 3,
+          "position": [450, 300],
+          "parameters": {
+            "operation": "read",
+            "sheetId": "your-sheet-id",
+            "range": "A2:B100"
+          },
+          "credentials": {
+            "googleSheetsOAuth2Api": {
+              "id": "3",
+              "name": "Google Sheets"
+            }
+          }
+        },
+        {
+          "name": "ZurdOCR - Process from URL",
+          "type": "n8n-nodes-zurdocr.zurdOCR",
+          "typeVersion": 1,
+          "position": [650, 300],
+          "parameters": {
+            "resource": "ocr",
+            "operation": "processImage",
+            "inputType": "url",
+            "imageUrl": "={{ $json.image_url }}",
+            "language": "auto"
+          },
+          "credentials": {
+            "zurdOCRApi": {
+              "id": "1",
+              "name": "ZurdOCR API"
+            }
+          }
+        },
+        {
+          "name": "Google Sheets - Write Results",
+          "type": "n8n-nodes-base.googleSheets",
+          "typeVersion": 3,
+          "position": [850, 300],
+          "parameters": {
+            "operation": "append",
+            "sheetId": "your-sheet-id",
+            "range": "C2:C",
+            "options": {
+              "valueInputMode": "USER_ENTERED"
+            }
+          },
+          "credentials": {
+            "googleSheetsOAuth2Api": {
+              "id": "3",
+              "name": "Google Sheets"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Email Invoice Processing",
+      "description": "Automatically process invoices from email attachments",
+      "nodes": [
+        {
+          "name": "Email Trigger (IMAP)",
+          "type": "n8n-nodes-base.emailReadImap",
+          "typeVersion": 2,
+          "position": [250, 300],
+          "parameters": {
+            "mailbox": "INBOX",
+            "options": {
+              "attachmentPrefix": "attachment_"
+            }
+          },
+          "credentials": {
+            "imap": {
+              "id": "4",
+              "name": "Email IMAP"
+            }
+          }
+        },
+        {
+          "name": "Filter - Has Attachments",
+          "type": "n8n-nodes-base.filter",
+          "typeVersion": 1,
+          "position": [450, 300],
+          "parameters": {
+            "conditions": {
+              "boolean": [
+                {
+                  "value1": "={{ $json.attachments.length > 0 }}",
+                  "value2": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Loop Over Attachments",
+          "type": "n8n-nodes-base.splitInBatches",
+          "typeVersion": 1,
+          "position": [650, 300],
+          "parameters": {
+            "batchSize": 1
+          }
+        },
+        {
+          "name": "ZurdOCR - OCR Invoice",
+          "type": "n8n-nodes-zurdocr.zurdOCR",
+          "typeVersion": 1,
+          "position": [850, 300],
+          "parameters": {
+            "resource": "ocr",
+            "operation": "processImage",
+            "inputType": "binary",
+            "binaryProperty": "attachment_0",
+            "language": "de"
+          },
+          "credentials": {
+            "zurdOCRApi": {
+              "id": "1",
+              "name": "ZurdOCR API"
+            }
+          }
+        },
+        {
+          "name": "ZurdOCR - Parse",
+          "type": "n8n-nodes-zurdocr.zurdOCR",
+          "typeVersion": 1,
+          "position": [1050, 300],
+          "parameters": {
+            "resource": "textParsing",
+            "operation": "parseText",
+            "ocrResult": "={{ $json }}"
+          },
+          "credentials": {
+            "zurdOCRApi": {
+              "id": "1",
+              "name": "ZurdOCR API"
+            }
+          }
+        },
+        {
+          "name": "ZurdOCR - Extract Invoice Data",
+          "type": "n8n-nodes-zurdocr.zurdOCR",
+          "typeVersion": 1,
+          "position": [1250, 300],
+          "parameters": {
+            "resource": "structuredData",
+            "operation": "extract",
+            "parsedSections": "={{ $json.sections }}",
+            "schemaType": "invoice"
+          },
+          "credentials": {
+            "zurdOCRApi": {
+              "id": "1",
+              "name": "ZurdOCR API"
+            }
+          }
+        },
+        {
+          "name": "Save to Accounting System",
+          "type": "n8n-nodes-base.httpRequest",
+          "typeVersion": 3,
+          "position": [1450, 300],
+          "parameters": {
+            "method": "POST",
+            "url": "https://your-accounting-system.com/api/invoices",
+            "authentication": "genericCredentialType",
+            "genericAuthType": "httpHeaderAuth",
+            "sendBody": true,
+            "bodyParameters": {
+              "parameters": [
+                {
+                  "name": "invoice_data",
+                  "value": "={{ $json }}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Multi-Language Document Processing",
+      "description": "Process documents in different languages with auto-detection",
+      "nodes": [
+        {
+          "name": "Form Trigger",
+          "type": "n8n-nodes-base.formTrigger",
+          "typeVersion": 1,
+          "position": [250, 300],
+          "parameters": {
+            "formFields": {
+              "values": [
+                {
+                  "fieldLabel": "Upload Document",
+                  "fieldType": "file",
+                  "requiredField": true
+                },
+                {
+                  "fieldLabel": "Document Type",
+                  "fieldType": "dropdown",
+                  "fieldOptions": {
+                    "values": [
+                      {
+                        "option": "Invoice"
+                      },
+                      {
+                        "option": "Receipt"
+                      },
+                      {
+                        "option": "Contract"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "ZurdOCR - Auto Language Detection",
+          "type": "n8n-nodes-zurdocr.zurdOCR",
+          "typeVersion": 1,
+          "position": [450, 300],
+          "parameters": {
+            "resource": "ocr",
+            "operation": "processImage",
+            "inputType": "binary",
+            "binaryProperty": "data",
+            "language": "auto",
+            "additionalOptions": {
+              "confidenceThreshold": 0.8
+            }
+          },
+          "credentials": {
+            "zurdOCRApi": {
+              "id": "1",
+              "name": "ZurdOCR API"
+            }
+          }
+        },
+        {
+          "name": "Set Language Variable",
+          "type": "n8n-nodes-base.set",
+          "typeVersion": 2,
+          "position": [650, 300],
+          "parameters": {
+            "assignments": {
+              "assignments": [
+                {
+                  "name": "detected_language",
+                  "value": "={{ $json.language }}",
+                  "type": "string"
+                },
+                {
+                  "name": "ocr_result",
+                  "value": "={{ $json }}",
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "ZurdOCR - Parse (Language Aware)",
+          "type": "n8n-nodes-zurdocr.zurdOCR",
+          "typeVersion": 1,
+          "position": [850, 300],
+          "parameters": {
+            "resource": "textParsing",
+            "operation": "parseText",
+            "ocrResult": "={{ $json.ocr_result }}"
+          },
+          "credentials": {
+            "zurdOCRApi": {
+              "id": "1",
+              "name": "ZurdOCR API"
+            }
+          }
+        },
+        {
+          "name": "ZurdOCR - Extract (Dynamic Type)",
+          "type": "n8n-nodes-zurdocr.zurdOCR",
+          "typeVersion": 1,
+          "position": [1050, 300],
+          "parameters": {
+            "resource": "structuredData",
+            "operation": "extract",
+            "parsedSections": "={{ $json.sections }}",
+            "schemaType": "={{ $('Form Trigger').item.json.document_type.toLowerCase() }}"
+          },
+          "credentials": {
+            "zurdOCRApi": {
+              "id": "1",
+              "name": "ZurdOCR API"
+            }
+          }
+        },
+        {
+          "name": "Return Response",
+          "type": "n8n-nodes-base.set",
+          "typeVersion": 2,
+          "position": [1250, 300],
+          "parameters": {
+            "assignments": {
+              "assignments": [
+                {
+                  "name": "status",
+                  "value": "success",
+                  "type": "string"
+                },
+                {
+                  "name": "language",
+                  "value": "={{ $('Set Language Variable').item.json.detected_language }}",
+                  "type": "string"
+                },
+                {
+                  "name": "extracted_data",
+                  "value": "={{ $json }}",
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

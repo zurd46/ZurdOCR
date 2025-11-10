@@ -16,7 +16,14 @@
       "Bash(curl:*)",
       "Bash(python:*)",
       "Bash(cat:*)",
-      "Bash(ping:*)"
+      "Bash(ping:*)",
+      "Bash(mkdir:*)",
+      "Bash(npm run build:*)",
+      "Bash(docker exec:*)",
+      "Bash(docker cp:*)",
+      "Bash(docker inspect:*)",
+      "Bash(docker volume inspect:*)",
+      "Bash(tar czf:*)"
     ],
     "deny": [],
     "ask": []

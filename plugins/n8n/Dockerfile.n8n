@@ -1,0 +1,32 @@
+FROM n8nio/n8n:latest
+
+USER root
+
+# Installiere notwendige Tools
+RUN apk add --no-cache \
+    python3 \
+    make \
+    g++ \
+    curl
+
+# Erstelle Custom-Extensions Verzeichnis
+RUN mkdir -p /usr/local/lib/node_modules/n8n/node_modules/n8n-nodes-zurdocr
+
+# Kopiere das gebaute Plugin
+COPY --chown=node:node plugins/n8n/dist /usr/local/lib/node_modules/n8n/node_modules/n8n-nodes-zurdocr/
+COPY --chown=node:node plugins/n8n/package.json /usr/local/lib/node_modules/n8n/node_modules/n8n-nodes-zurdocr/package.json
+
+# Wechsle ins Plugin-Verzeichnis und installiere Dependencies
+WORKDIR /usr/local/lib/node_modules/n8n/node_modules/n8n-nodes-zurdocr
+RUN npm install --production --no-audit --no-fund
+
+# Zurück zum node User und Standard-Workdir
+USER node
+WORKDIR /home/node
+
+# Healthcheck
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD wget --quiet --tries=1 --spider http://localhost:5678/healthz || exit 1
+
+# Standard n8n Start-Command
+CMD ["n8n", "start"]
